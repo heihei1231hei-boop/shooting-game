@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>射擊遊戲 - 100 英雄選擇版 (3 分鐘一回)</title>
+  <style>
+    canvas { background: #eee; display: block; margin: auto; }
+    #controls { text-align: center; margin-top: 10px; }
+    button, select { font-size: 18px; margin: 5px; padding: 10px 15px; }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas" width="600" height="400"></canvas>
+
+<!-- 英雄選單 -->
+<div style="text-align:center; margin-top:10px;">
+  <label for="heroSelect">選擇英雄：</label>
+  <select id="heroSelect"></select>
+</div>
+
+<!-- 控制按鈕 -->
+<div id="controls">
+  <button id="leftBtn">⬅️ 左</button>
+  <button id="shootBtn">🔫 射擊</button>
+  <button id="rightBtn">➡️ 右</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let player = { x: 280, y: 350, width: 40, height: 40 };
+let bullets = [];
+let enemies = [];
+let score = 0;
+
+// 建立 100 英雄
+let heroes = [];
+for (let i=1; i<=100; i++) {
+  heroes.push({
+    name: "Hero" + i,
+    color: `rgb(${(i*2)%255}, ${(i*5)%255}, ${(i*7)%255})`,
+    speed: 3 + (i % 5),
+    bulletSpeed: 8 + (i % 7),
+    hp: 2 + (i % 4)
+  });
+}
+
+// 填充下拉選單
+const heroSelect = document.getElementById("heroSelect");
+heroes.forEach((h, idx) => {
+  let option = document.createElement("option");
+  option.value = idx;
+  option.text = h.name;
+  heroSelect.add(option);
+});
+
+let currentHero = heroes[0];
+heroSelect.addEventListener("change", () => {
+  currentHero = heroes[heroSelect.value];
+});
+
+// 控制按鈕
+document.getElementById("leftBtn").addEventListener("click", () => {
+  player.x -= currentHero.speed;
+});
+document.getElementById("rightBtn").addEventListener("click", () => {
+  player.x += currentHero.speed;
+});
+document.getElementById("shootBtn").addEventListener("click", () => {
+  bullets.push({ x: player.x+15, y: player.y, width: 10, height: 20, speed: currentHero.bulletSpeed });
+});
+
+// 回合計時
+let roundTime = 180; // 3 分鐘
+let startTime = Date.now();
+
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = currentHero.color;
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  ctx.fillStyle = "red";
+  bullets.forEach(b => ctx.fillRect(b.x, b.y, b.width, b.height));
+
+  ctx.fillStyle = "green";
+  enemies.forEach(en => ctx.fillRect(en.x, en.y, en.width, en.height));
+
+  ctx.fillStyle = "black";
+  let elapsed = Math.floor((Date.now() - startTime)/1000);
+  let remaining = roundTime - elapsed;
+  ctx.fillText(`Score: ${score}  HP: ${currentHero.hp}  Hero: ${currentHero.name}`, 10, 20);
+  ctx.fillText(`剩餘時間: ${remaining} 秒`, 10, 40);
+
+  if (remaining <= 0) {
+    alert("回合結束！分數：" + score);
+    document.location.reload();
+  }
+}
+
+function update() {
+  bullets.forEach((b,i) => {
+    b.y -= b.speed;
+    if (b.y < 0) bullets.splice(i,1);
+  });
+
+  if (Math.random() < 0.02) {
+    enemies.push({ x: Math.random()*560, y: 0, width: 40, height: 40, speed: 2 });
+  }
+
+  enemies.forEach((en,i) => {
+    en.y += en.speed;
+    if (en.y > 400) {
+      enemies.splice(i,1);
+      currentHero.hp -= 1;
+      if (currentHero.hp <= 0) {
+        alert("Game Over!");
+        document.location.reload();
+      }
+    }
+  });
+
+  enemies.forEach((en,ei) => {
+    bullets.forEach((b,bi) => {
+      if (b.x < en.x+en.width && b.x+b.width > en.x &&
+          b.y < en.y+en.height && b.y+b.height > en.y) {
+        enemies.splice(ei,1);
+        bullets.splice(bi,1);
+        score++;
+      }
+    });
+  });
+}
+
+function gameLoop() {
+  update();
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+gameLoop();
+</script>
+</body>
+</html>
